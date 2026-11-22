@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"database/sql"
 	"strings"
 	"time"
@@ -97,11 +98,15 @@ type Seen struct {
 	Thread string
 }
 
+// seenModelsQuery lists each account's models with its newest main-thread
+// use. The request_model index covers it, so it reads no table rows.
+const seenModelsQuery = `SELECT provider, account, model, max(CASE WHEN agent = '' THEN at END) FROM request
+	WHERE model != '' AND model NOT LIKE '<%' GROUP BY provider, account, model ORDER BY max(at) DESC`
+
 // SeenModels returns each account's models, keyed by provider and account.
-// Claude's own `<synthetic>` lines are no model.
-func (s *Store) SeenModels() (map[[2]string]Seen, error) {
-	rows, err := s.rdb.Query(`SELECT provider, account, model, max(CASE WHEN agent = '' THEN at END) FROM request
-		WHERE model != '' AND model NOT LIKE '<%' GROUP BY provider, account, model ORDER BY max(at) DESC`)
+// Claude's own `<synthetic>` lines are no model. ctx's deadline ends the query.
+func (s *Store) SeenModels(ctx context.Context) (map[[2]string]Seen, error) {
+	rows, err := s.rdb.QueryContext(ctx, seenModelsQuery)
 	if err != nil {
 		return nil, err
 	}

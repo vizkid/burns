@@ -83,6 +83,8 @@ CREATE TABLE context (
 	at INTEGER NOT NULL, PRIMARY KEY (provider, session)) WITHOUT ROWID;
 `, `
 ALTER TABLE latest ADD COLUMN starts_at INTEGER;
+`, `
+CREATE INDEX request_model ON request (provider, account, model, agent, at);
 `}
 
 // Open opens or creates the store and applies migrations.

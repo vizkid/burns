@@ -1,6 +1,7 @@
 package store
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -282,7 +283,7 @@ func TestSeenModelsLeaveOutSyntheticAndNameTheMainThread(t *testing.T) {
 	add("a", "claude-fable-5-5", "", t0)
 	add("b", "claude-haiku-5-5", "agent-1", t0.Add(time.Minute))
 	add("c", "<synthetic>", "", t0.Add(2*time.Minute))
-	seen, err := s.SeenModels()
+	seen, err := s.SeenModels(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}

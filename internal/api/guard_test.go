@@ -123,3 +123,19 @@ func TestModelsApplyLaunchOverrides(t *testing.T) {
 		}
 	}
 }
+
+// docs/SPEC.md, GET /models: past its limit the route answers 503, never hangs.
+func TestModelsAnswers503PastItsLimit(t *testing.T) {
+	ts, _ := server(t)
+	old := modelsLimit
+	modelsLimit = 0
+	t.Cleanup(func() { modelsLimit = old })
+	r, err := http.Get(ts.URL + "/models")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.Body.Close()
+	if r.StatusCode != http.StatusServiceUnavailable {
+		t.Fatalf("status %d, want 503", r.StatusCode)
+	}
+}
