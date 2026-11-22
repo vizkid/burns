@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -105,9 +106,14 @@ func TestResetCodexUsesDaemonWatch(t *testing.T) {
 	f := newFake("codex")
 	f.open = []blockSession{{Provider: "codex", Session: "s1", Account: "viz"}}
 	code, out := resetWith(f, "nav")
-	// The bare Enter takes Codex's "Where should the new conversation run?"
-	// default, the current folder. Without the dialog Codex ignores it.
-	if code != 0 || len(f.typed) != 3 || f.typed[0] != "block:2 /new" || f.typed[1] != "block:2 " {
+	// The bare Enters take Codex's "Where should the new conversation run?"
+	// default, the current folder, however late the dialog shows. Without the
+	// dialog Codex ignores them.
+	want := []string{"block:2 /new"}
+	for range codexDialogPresses {
+		want = append(want, "block:2 ")
+	}
+	if code != 0 || len(f.typed) != len(want)+1 || !slices.Equal(f.typed[:len(want)], want) || codexDialogPresses < 4 {
 		t.Fatalf("code %d, typed %q, out %s", code, f.typed, out)
 	}
 }

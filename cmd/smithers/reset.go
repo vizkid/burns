@@ -16,6 +16,10 @@ import (
 // dialog before the Enter that answers it.
 var codexDialogPause = time.Second
 
+// codexDialogPresses is how many Enters follow Codex's /new: the worktree
+// dialog took up to 2.5 seconds to show on 2026-11-22 (docs/SPEC.md, reset).
+const codexDialogPresses = 5
+
 // resetPlan is one `smithers reset` (docs/SPEC.md, "Resetting a pane").
 type resetPlan struct {
 	Label, Checkpoint, Task, Account string
@@ -119,15 +123,21 @@ func (h resetHost) reset(ctx context.Context, p resetPlan, out, errOut io.Writer
 			return refuse("cannot tell pane %s's Codex account; pass --account", p.Label)
 		}
 		l := codexLaunch{Home: home, Block: block, Session: "", Dir: fg.Cwd, Pid: fg.PID, Source: "reset"}
-		// After /new in a git folder, Codex 0.166 asks where the new conversation
-		// runs; Enter takes the default, the current folder. Codex ignores an Enter
-		// on an empty input, so the second Enter is safe without the dialog.
+		// After /new in a git folder, Codex asks where the new conversation runs;
+		// Enter takes the default, the current folder. The dialog can take seconds
+		// to show on a loaded host, so Enter is pressed several times. Codex
+		// ignores an Enter on an empty input, so the extra ones are safe.
 		clear := func() error {
 			if err := h.typeIn(ctx, block, "/new"); err != nil {
 				return err
 			}
-			time.Sleep(codexDialogPause)
-			return h.typeIn(ctx, block, "")
+			for range codexDialogPresses {
+				time.Sleep(codexDialogPause)
+				if err := h.typeIn(ctx, block, ""); err != nil {
+					return err
+				}
+			}
+			return nil
 		}
 		s, said, err := h.newCodex(ctx, l, clear)
 		if err != nil {
