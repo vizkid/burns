@@ -18,6 +18,7 @@ enum Rex {
     }
 
     @MainActor private static var listing: Task<RexHosts?, Never>?
+    @MainActor private(set) static var cachedHosts: RexHosts?
 
     /// `rex hosts list`. Callers at one time share one process: a window opening asks twice.
     @MainActor static func hosts() async -> RexHosts? {
@@ -26,6 +27,7 @@ enum Rex {
         listing = task
         let answer = await task.value
         listing = nil
+        if let answer { cachedHosts = answer }
         return answer
     }
 

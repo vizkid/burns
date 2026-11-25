@@ -41,6 +41,7 @@ struct MenuWindow: View {
     @State private var panes = PaneReader()
     /// The menu window: other windows of this app becoming key are not an opening.
     @State private var window: NSWindow?
+    @State private var focusError: String?
     @Environment(\.openSettings) private var openSettings
 
     var body: some View {
@@ -53,7 +54,12 @@ struct MenuWindow: View {
             .frame(height: store.model.rings.isEmpty ? 60 : store.model.usageHeight(full: 250))
             Divider()
             CostPanel(store: store, reader: panes)
-            LivePanes(store: store, reader: panes)
+            LivePanes(store: store, reader: panes, error: focusError) { pane in
+                Task {
+                    focusError = nil
+                    focusError = await PaneFocus.select(pane)
+                }
+            }
             if !store.model.rings.isEmpty { Divider() }
             HostStatusLine(statuses: store.statuses, names: store.hostNames, icons: store.hostIcons)
         }
@@ -70,7 +76,10 @@ struct MenuWindow: View {
         }
     }
 
-    private func reload() async { await panes.reload(store, icons: RexIcons.read) }
+    private func reload() async {
+        focusError = nil
+        await panes.reload(store, icons: RexIcons.read)
+    }
 }
 
 extension MenuWindow {

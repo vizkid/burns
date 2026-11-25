@@ -118,6 +118,7 @@ final class PaneReader {
         guard let hosts, let id = store.model.selected else { return nil }
         let shown = current(hosts, \.host, store).map { h in
             var named = h
+            named.server = h.host
             named.host = store.hostNames[h.host] ?? h.host
             named.icon = store.hostIcons[h.host] ?? HostIcon.fallback
             return named
@@ -145,11 +146,14 @@ struct CostPanel: View {
 struct LivePanes: View {
     let store: UsageStore
     let reader: PaneReader
+    var error: String? = nil
+    var onSelect: ((PaneShare) -> Void)? = nil
 
     var body: some View {
         if !store.model.rings.isEmpty {
             PaneShareView(shares: reader.shares(store), account: store.model.selected,
-                          tint: store.model.rings.first { $0.id == store.model.selected }?.swatch.color ?? .secondary)
+                          tint: store.model.rings.first { $0.id == store.model.selected }?.swatch.color ?? .secondary,
+                          error: error, onSelect: onSelect)
                 .onChange(of: store.statuses.map(\.address), initial: true) { reader.catchUp(store) }
         }
     }

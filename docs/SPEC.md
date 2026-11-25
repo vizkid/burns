@@ -262,7 +262,7 @@ The Mac menu bar window and the iPhone app show, under the burndown, how the sel
 | A session nested in a pane, such as `claude -p` run by the agent's shell tool, counts as one of that pane's subagents. | Its bindings share a foreground process and both stay open. The oldest open binding in a block is the pane's own session. |
 | The window ends with one line of hosts: each host's icon, name and answer age. A failed host shows a warning symbol, the reason and the age of its data. With too many hosts for the line, ages go first. | Viz, 2026-11-01: one line under the shares, using the same icons. |
 
-Hovering a segment or a line marks both, and dims the other segments. The list does not select or focus a pane. The widgets do not show shares.
+Hovering a segment or a line marks both, and dims the other segments. On the Mac, clicking a segment or a line focuses that pane on its Rex server (`rex focus`), switches this Mac's Rex app to its session and window (`session.select`), and activates Rex. The widgets do not show shares.
 
 On iPhone a tap replaces hovering, and also shows what a pane's subagents used. A phone cannot ask Rex for host icons, so the Mac stores them in iCloud under `burns.hostIcons`. A phone with no such value shows the default desktop.
 

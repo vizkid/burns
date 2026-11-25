@@ -39,16 +39,18 @@ public struct LivePane: Equatable, Sendable {
 /// One host's two answers. Nil means that source did not answer, which is unknown and not empty.
 public struct HostPanes: Equatable, Sendable {
     public var host: String
+    /// The machine name `smithersd` reported, before any display-name override.
+    public var server: String
     public var icon: String
     public var rows: [WirePane]?
     public var live: [String: LivePane]?
-    public init(host: String, icon: String, rows: [WirePane]?, live: [String: LivePane]?) {
-        self.host = host; self.icon = icon; self.rows = rows; self.live = live
+    public init(host: String, server: String? = nil, icon: String, rows: [WirePane]?, live: [String: LivePane]?) {
+        self.host = host; self.server = server ?? host; self.icon = icon; self.rows = rows; self.live = live
     }
 
     /// A host's answer. Rows Rex did not confirm are unknown, so `live` stays nil.
-    public init(host: String, icon: String, answer: PanesAnswer) {
-        self.host = host; self.icon = icon; rows = answer.panes
+    public init(host: String, server: String? = nil, icon: String, answer: PanesAnswer) {
+        self.host = host; self.server = server ?? host; self.icon = icon; rows = answer.panes
         guard answer.checked == true else { live = nil; return }
         live = Dictionary(answer.panes.map { ($0.block, LivePane(session: $0.session ?? "", label: $0.label ?? "")) }) { first, _ in first }
     }
@@ -58,6 +60,10 @@ public struct PaneShare: Equatable, Sendable, Identifiable {
     public var id: String
     public var title: String
     public var host: String
+    /// The machine name `smithersd` reported, used to address Rex.
+    public var server: String
+    public var session: String
+    public var block: String
     public var icon: String
     public var model: String
     public var tokens: Int64
@@ -89,7 +95,8 @@ public struct PaneShares: Equatable, Sendable {
                 // thread runs names it: subagents on a cheap model can outweigh that thread.
                 let rank = { (m: WirePane) in (m.mainTokens ?? 0, m.tokens) }
                 guard let pane = live[block], let main = models.max(by: { rank($0) < rank($1) }) else { continue }
-                panes.append(PaneShare(id: h.host + block, title: title(pane), host: h.host, icon: h.icon, model: modelName(main.model),
+                panes.append(PaneShare(id: h.host + block, title: title(pane), host: h.host, server: h.server,
+                                       session: pane.session, block: block, icon: h.icon, model: modelName(main.model),
                                        tokens: models.reduce(0) { $0 + $1.tokens }, share: 0,
                                        agents: models.compactMap(\.agents).max() ?? 0, subagentModels: subagents(models)))
             }

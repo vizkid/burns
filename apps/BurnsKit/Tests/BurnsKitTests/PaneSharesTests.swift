@@ -130,6 +130,64 @@ struct PaneSharesTests {
         let a = try Wire.decoder.decode(PanesAnswer.self, from: Data(json.utf8))
         #expect(a.panes[0].tokens == 12)
     }
+
+    @Test func paneShareKeepsServerSessionAndBlockAcrossDisplayRename() {
+        let h = HostPanes(host: "Studio", server: "host-a", icon: "macstudio",
+                          rows: [row("block:1", "claude-opus-5-5", 10)],
+                          live: ["block:1": LivePane(session: "work", label: "cap")])
+        let p = PaneShares.build([h], account: alpha).panes[0]
+        #expect(p.host == "Studio")
+        #expect(p.server == "host-a")
+        #expect(p.session == "work")
+        #expect(p.block == "block:1")
+    }
+}
+
+/// Clicking a pane in Burns focuses it on its Rex server and selects it in this Mac's Rex app.
+struct RexSelectTests {
+    @Test func clientSelectionPicksLocalUnixAppAndNeverAnotherMac() throws {
+        let json = """
+        {"clients":[
+          {"client_id":"client:cli","connection_state":"connected","info":{"kind":"cli","label":"laptop"},"principal":{"transport":"unix"}},
+          {"client_id":"client:remote","connection_state":"connected","info":{"kind":"app","label":"desktop"},"principal":{"transport":"tailscale","node":"desktop"}},
+          {"client_id":"client:dead","connection_state":"disconnected","info":{"kind":"app","label":"laptop"},"principal":{"transport":"unix"}},
+          {"client_id":"client:local","connection_state":"connected","info":{"kind":"app","label":"Laptop"},"principal":{"transport":"unix"}}
+        ]}
+        """
+        let list = try JSONDecoder().decode(RexClients.self, from: Data(json.utf8))
+        #expect(list.client(for: "laptop", local: true) == "client:local")
+        #expect(list.client(for: "other", local: true) == "client:local")
+    }
+
+    @Test func clientSelectionOnRemoteServerMatchesThisMachineOnly() throws {
+        let json = """
+        {"clients":[
+          {"client_id":"client:host-app","connection_state":"connected","info":{"kind":"app","label":"Desktop"},"principal":{"transport":"unix"}},
+          {"client_id":"client:my-app","connection_state":"connected","info":{"kind":"app","label":"Laptop"},"principal":{"transport":"tailscale","node":"laptop"}}
+        ]}
+        """
+        let list = try JSONDecoder().decode(RexClients.self, from: Data(json.utf8))
+        #expect(list.client(for: "laptop", local: false) == "client:my-app")
+        #expect(list.client(for: "tablet", local: false) == nil)
+    }
+
+    @Test func blockInspectDecodesSessionAndWindow() throws {
+        let json = #"{"session_id":"session:1","block":{"block_id":"block:1","window_id":"window:1"}}"#
+        let inspected = try JSONDecoder().decode(RexBlockInspect.self, from: Data(json.utf8))
+        #expect(inspected.sessionID == "session:1")
+        #expect(inspected.block.windowID == "window:1")
+    }
+
+    @Test func selectArgumentsBuildForLocalAndRemoteServers() {
+        #expect(RexSelect.focusArgs(server: [], session: "work", block: "block:1") == ["focus", "-s", "work", "block:1"])
+        #expect(RexSelect.focusArgs(server: ["-S", "Desktop"], session: "work", block: "block:1") == ["-S", "Desktop", "focus", "-s", "work", "block:1"])
+        #expect(RexSelect.inspectArgs(server: ["-S", "Desktop"], session: "work", block: "block:1") == ["-S", "Desktop", "block", "inspect", "-s", "work", "block:1", "--json"])
+        #expect(RexSelect.clientsArgs(server: ["-S", "Desktop"]) == ["-S", "Desktop", "client", "ls", "--json"])
+        #expect(RexSelect.selectArgs(server: [], client: "client:1", sessionID: "session:1", windowID: "window:1")
+                == ["-C", "client:1", "do", "session.select", "session_id=session:1", "window_id=window:1"])
+        #expect(RexSelect.selectArgs(server: ["-S", "Desktop"], client: "client:1", sessionID: "session:1", windowID: nil)
+                == ["-S", "Desktop", "-C", "client:1", "do", "session.select", "session_id=session:1"])
+    }
 }
 
 /// docs/SPEC.md, "Showing usage": the rings keep the pace visible when usage passes it.

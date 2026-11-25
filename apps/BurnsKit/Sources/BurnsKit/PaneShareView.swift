@@ -8,10 +8,12 @@ public struct PaneShareView: View {
     let shares: PaneShares?
     let account: AccountID?
     let tint: Color
+    let error: String?
+    let onSelect: ((PaneShare) -> Void)?
     @State private var hovered: String?
 
-    public init(shares: PaneShares?, account: AccountID?, tint: Color) {
-        self.shares = shares; self.account = account; self.tint = tint
+    public init(shares: PaneShares?, account: AccountID?, tint: Color, error: String? = nil, onSelect: ((PaneShare) -> Void)? = nil) {
+        self.shares = shares; self.account = account; self.tint = tint; self.error = error; self.onSelect = onSelect
     }
 
     private static let gap: CGFloat = 2
@@ -44,6 +46,10 @@ public struct PaneShareView: View {
                     Text("Not read: \(shares.unread.joined(separator: ", ")). Shares leave those hosts out.")
                         .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
+                if let error, !error.isEmpty {
+                    Text(error)
+                        .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
             } else {
                 Text("Reading panes").font(.footnote).foregroundStyle(.secondary)
             }
@@ -58,12 +64,19 @@ public struct PaneShareView: View {
             // The gap is padding inside each segment's hover area, so the hover never drops crossing it.
             HStack(spacing: 0) {
                 ForEach(Array(panes.enumerated()), id: \.element.id) { rank, pane in
-                    RoundedRectangle(cornerRadius: 3).fill(mark == pane.id ? tint : color(rank: rank))
+                    let segment = RoundedRectangle(cornerRadius: 3).fill(mark == pane.id ? tint : color(rank: rank))
                         .opacity(mark == nil || mark == pane.id ? 1 : 0.4) // Full colour, or a pale rank would not stand out.
                         .frame(width: widths[rank])
                         .padding(.trailing, rank == panes.count - 1 ? 0 : Self.gap)
                         .contentShape(Rectangle())
-                        .modifier(PaneMark(id: pane.id, hovered: $hovered))
+                    if let onSelect {
+                        Button { onSelect(pane) } label: { segment }
+                            .buttonStyle(.plain)
+                            .modifier(PaneMark(id: pane.id, hovered: $hovered))
+                    } else {
+                        segment
+                            .modifier(PaneMark(id: pane.id, hovered: $hovered))
+                    }
                 }
             }
         }
@@ -72,7 +85,7 @@ public struct PaneShareView: View {
     }
 
     private func row(_ pane: PaneShare, rank: Int, marked: Bool) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
+        let content = VStack(alignment: .leading, spacing: 1) {
             HStack(spacing: 6) {
                 RoundedRectangle(cornerRadius: 2).fill(color(rank: rank)).frame(width: 8, height: 8)
                 Image(systemName: pane.icon).font(.caption).foregroundStyle(.secondary).frame(width: 18).help(pane.host)
@@ -92,16 +105,26 @@ public struct PaneShareView: View {
         .background(Color.primary.opacity(marked ? 0.1 : 0), in: RoundedRectangle(cornerRadius: 4))
         .padding(.horizontal, -4)
         .contentShape(Rectangle())
+
+        return Group {
+            if let onSelect {
+                Button { onSelect(pane) } label: { content }
+                    .buttonStyle(.plain)
+            } else {
+                content
+            }
+        }
         .modifier(PaneMark(id: pane.id, hovered: $hovered))
         .help(pane.subagentModels ?? "")
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(pane.title) on \(pane.host), \(pane.modelLine), \(PaneShares.percent(pane.share))")
         .accessibilityHint(pane.subagentModels ?? "")
+        .accessibilityAddTraits(onSelect == nil ? [] : .isButton)
     }
 }
 
 /// Hover marks a pane on the Mac, and a tap toggles it on a phone. Tapping is left out on the Mac,
-/// where a click would clear the mark under a pointer that is still inside.
+/// where `.onTapGesture` interferes with the row `Button` and would clear the mark under a pointer.
 private struct PaneMark: ViewModifier {
     let id: String
     @Binding var hovered: String?
